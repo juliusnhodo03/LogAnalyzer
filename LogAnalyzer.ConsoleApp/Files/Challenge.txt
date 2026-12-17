@@ -1,0 +1,28 @@
+Challenge 2: Log Analyzer (strings, LINQ, dictionaries)
+
+Task: You're given a log file where each line looks like this:
+
+2026-12-01T10:15:32Z|ERROR|PaymentService|Timeout after 30s
+2026-12-01T10:15:33Z|INFO|AuthService|User login ok
+2026-12-01T10:16:01Z|WARN|PaymentService|Retrying request
+
+Write a console app that outputs:
+
+Count of entries per log level.
+The top 3 services by number of ERROR entries.
+The busiest minute (the minute with the most log entries overall).
+
+Edge cases to handle: blank lines, malformed lines (fewer than 4 parts), messages that themselves contain |, and unparseable timestamps.
+
+Constraints: no external libraries, LINQ allowed, and stream the file rather than loading it all into memory.
+
+Example output:
+
+INFO   1
+WARN   1
+ERROR  1
+
+Top error services:
+PaymentService  1
+
+Busiest minute: 2026-12-01 10:15 (2 entries)
