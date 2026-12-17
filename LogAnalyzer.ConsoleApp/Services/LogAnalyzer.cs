@@ -6,50 +6,57 @@ namespace LogAnalyzer.ConsoleApp.Services;
 public sealed class LogAnalyzer
 {
     public IEnumerable<LogLevelCount> GetCountOfEntriesPerLogLevel(
-        IEnumerable<LogEntry> logEntries)
+        IEnumerable<LogEntry> entries)
     {
-        ArgumentNullException.ThrowIfNull(logEntries);
+        ArgumentNullException.ThrowIfNull(entries);
 
-        return logEntries
+        return entries
             .GroupBy(
                 entry => entry.LogLevel,
                 StringComparer.OrdinalIgnoreCase)
-            .Select(group => new LogLevelCount
-            {
-                LogLevel = group.Key,
-                Count = group.Count()
-            })
-            .OrderByDescending(result => result.Count)
-            .ThenBy(result => result.LogLevel);
+            .Select(group => new LogLevelCount(
+                group.Key,
+                group.Count()))
+            .OrderByDescending(result => result.Count);
     }
 
     public IEnumerable<ErrorService> GetTopErrorServices(
-        IEnumerable<LogEntry> logEntries,
-        int limit = 3)
+        IEnumerable<LogEntry> entries,
+        int top = 3)
     {
-        ArgumentNullException.ThrowIfNull(logEntries);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(top);
 
-        return logEntries
-            .Where(entry => string.Equals(entry.LogLevel, "ERROR", StringComparison.OrdinalIgnoreCase))
-            .GroupBy(entry => entry.ServiceName, StringComparer.OrdinalIgnoreCase)
-            .Select(group => new ErrorService
-            {
-                Service = group.Key,
-                ErrorCount = group.Count()
-            })
+        return entries
+            .Where(entry => string.Equals(
+                entry.LogLevel,
+                "ERROR",
+                StringComparison.OrdinalIgnoreCase))
+            .GroupBy(
+                entry => entry.ServiceName,
+                StringComparer.OrdinalIgnoreCase)
+            .Select(group => new ErrorService(
+                group.Key,
+                group.Count()))
             .OrderByDescending(result => result.ErrorCount)
             .ThenBy(result => result.Service)
-            .Take(limit);
+            .Take(top);
     }
 
-    public (string? Minute, int Count) GetBusiestMinute(
-        IEnumerable<LogEntry> logEntries)
+    public (DateTimeOffset? Minute, int Count) GetBusiestMinute(
+        IEnumerable<LogEntry> entries)
     {
-        ArgumentNullException.ThrowIfNull(logEntries);
+        ArgumentNullException.ThrowIfNull(entries);
 
-        var busiestMinute = logEntries
-            .GroupBy(entry => entry.Timestamp.ToString("yyyy-MM-dd HH:mm"))
+        var busiestMinute = entries
+            .GroupBy(entry => new DateTimeOffset(
+                entry.Timestamp.Year,
+                entry.Timestamp.Month,
+                entry.Timestamp.Day,
+                entry.Timestamp.Hour,
+                entry.Timestamp.Minute,
+                0,
+                entry.Timestamp.Offset))
             .Select(group => new
             {
                 Minute = group.Key,

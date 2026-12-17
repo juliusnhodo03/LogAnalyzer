@@ -1,5 +1,6 @@
 ﻿
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using LogAnalyzer.ConsoleApp.Models;
 
 namespace LogAnalyzer.ConsoleApp.Services;
@@ -9,39 +10,44 @@ public sealed class LogFileReader
     private const char Delimiter = '|';
     private const int ExpectedColumnCount = 4;
 
-    public async Task<List<LogEntry>> ReadAsync(string filePath, CancellationToken cancellationToken = default)
+    public async IAsyncEnumerable<LogEntry> ReadAsync(
+        string filePath,
+        [EnumeratorCancellation]
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
-        var logEntries = new List<LogEntry>();
-
-        await foreach (var line in File.ReadLinesAsync(filePath, cancellationToken))
+        await foreach (var line in File.ReadLinesAsync(
+            filePath,
+            cancellationToken))
         {
-            if (TryParseLogEntry(line, out var logEntry))
-            {
-                logEntries.Add(logEntry);
-            }
-        }
+            cancellationToken.ThrowIfCancellationRequested();
 
-        return logEntries;
+            if (string.IsNullOrWhiteSpace(line))
+                continue;
+
+            if (!TryParse(line, out var entry))
+                continue;
+
+            yield return entry;
+        }
     }
 
-    private static bool TryParseLogEntry(string line, out LogEntry logEntry)
+    private static bool TryParse(
+        string line,
+        out LogEntry entry)
     {
-        logEntry = default!;
+        entry = default!;
 
-        if (string.IsNullOrWhiteSpace(line))
-            return false;
-
-        var values = line.Split(Delimiter, ExpectedColumnCount);
+        var values = line.Split(Delimiter, 4);
 
         if (values.Length != ExpectedColumnCount)
             return false;
 
-        if (!DateTime.TryParse(
+        if (!DateTimeOffset.TryParse(
             values[0].Trim(),
             CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
+            DateTimeStyles.AssumeUniversal,
             out var timestamp))
         {
             return false;
@@ -51,18 +57,17 @@ public sealed class LogFileReader
         var serviceName = values[2].Trim();
         var message = values[3].Trim();
 
-        if (string.IsNullOrWhiteSpace(logLevel) || string.IsNullOrWhiteSpace(serviceName))
+        if (string.IsNullOrWhiteSpace(logLevel) ||
+            string.IsNullOrWhiteSpace(serviceName))
         {
             return false;
         }
 
-        logEntry = new LogEntry
-        {
-            Timestamp = timestamp,
-            LogLevel = logLevel,
-            ServiceName = serviceName,
-            Message = message
-        };
+        entry = new LogEntry(
+            timestamp,
+            logLevel,
+            serviceName,
+            message);
 
         return true;
     }

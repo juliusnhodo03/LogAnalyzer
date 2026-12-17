@@ -2,6 +2,16 @@
 using LogAnalyzer.ConsoleApp.Models;
 using LogAnalyzer.ConsoleApp.Services;
 
+var cancellationTokenSource = new CancellationTokenSource();
+
+Console.CancelKeyPress += (_, eventArgs) =>
+{
+    eventArgs.Cancel = true;
+    cancellationTokenSource.Cancel();
+};
+
+var cancellationToken = cancellationTokenSource.Token;
+
 var filePath = Path.Combine(
     AppContext.BaseDirectory,
     "Files",
@@ -18,74 +28,53 @@ var analyzer = new LogAnalyzer.ConsoleApp.Services.LogAnalyzer();
 
 try
 {
-    var logEntries = await reader.ReadAsync(filePath);
+    var logEntries = new List<LogEntry>();
 
-    if (logEntries.Count == 0)
+    await foreach (var entry in reader.ReadAsync(
+        filePath,
+        cancellationToken))
     {
-        Console.WriteLine("No valid log entries found.");
-        return;
+        logEntries.Add(entry);
     }
 
-    var logLevelCounts = analyzer.GetCountOfEntriesPerLogLevel(logEntries);
+    var levelCounts = analyzer.GetCountOfEntriesPerLogLevel(logEntries);
     var topErrorServices = analyzer.GetTopErrorServices(logEntries);
     var busiestMinute = analyzer.GetBusiestMinute(logEntries);
 
-    DisplayLogLevelCounts(logLevelCounts);
-    DisplayTopErrorServices(topErrorServices);
-    DisplayBusiestMinute(busiestMinute);
+    Console.WriteLine("\nLOG LEVEL COUNTS");
+    Console.WriteLine("----------------");
+
+    Console.WriteLine("Log Level\tCount");
+
+    foreach (var item in levelCounts)
+    {
+        Console.WriteLine($"{item.LogLevel,-15}{item.Count}");
+    }
+
+    Console.WriteLine("\nTOP 3 ERROR SERVICES");
+    Console.WriteLine("--------------------");
+
+    Console.WriteLine("Service\t\tError Count");
+
+    foreach (var service in topErrorServices)
+    {
+        Console.WriteLine($"{service.Service,-20}{service.ErrorCount}");
+    }
+
+    Console.WriteLine("\nBUSIEST MINUTE");
+    Console.WriteLine("--------------");
+
+    Console.WriteLine(
+        busiestMinute.Minute is null
+            ? "No log entries available."
+            : $"{busiestMinute.Minute:yyyy-MM-dd HH:mm} " +
+              $"({busiestMinute.Count} entries)");
+}
+catch (OperationCanceledException)
+{
+    Console.WriteLine("\nLog analysis cancelled.");
 }
 catch (IOException exception)
 {
     Console.Error.WriteLine($"Unable to read log file: {exception.Message}");
 }
-catch (UnauthorizedAccessException exception)
-{
-    Console.Error.WriteLine($"Access denied: {exception.Message}");
-}
-
-static void DisplayLogLevelCounts(
-    IEnumerable<LogLevelCount> logLevelCounts)
-{
-    Console.WriteLine("\nLOG LEVEL COUNTS");
-    Console.WriteLine("----------------");
-
-    Console.WriteLine("{0,-20}{1,10}", "Log Level", "Count");
-
-    foreach (var item in logLevelCounts)
-    {
-        Console.WriteLine("{0,-20}{1,10}", item.LogLevel, item.Count);
-    }
-}
-
-static void DisplayTopErrorServices(
-    IEnumerable<ErrorService> errorServices)
-{
-    Console.WriteLine("\nTOP 3 ERROR SERVICES");
-    Console.WriteLine("--------------------");
-
-    Console.WriteLine("{0,-25}{1,10}", "Service", "Errors");
-
-    foreach (var service in errorServices)
-    {
-        Console.WriteLine(
-            "{0,-25}{1,10}",
-            service.Service,
-            service.ErrorCount);
-    }
-}
-
-static void DisplayBusiestMinute((string Minute, int Count) busiestMinute)
-{
-    Console.WriteLine("\nBUSIEST MINUTE");
-    Console.WriteLine("--------------");
-
-    if (busiestMinute.Minute is null)
-    {
-        Console.WriteLine("No log entries available.");
-        return;
-    }
-
-    Console.WriteLine(
-        $"{busiestMinute.Minute} ({busiestMinute.Count} entries)");
-}
-
