@@ -17,12 +17,6 @@ var filePath = Path.Combine(
     "Files",
     "Logs.log");
 
-if (!File.Exists(filePath))
-{
-    Console.Error.WriteLine($"Log file not found: {filePath}");
-    return;
-}
-
 var reader = new LogFileReader();
 var analyzer = new LogAnalyzer.ConsoleApp.Services.LogAnalyzer();
 
