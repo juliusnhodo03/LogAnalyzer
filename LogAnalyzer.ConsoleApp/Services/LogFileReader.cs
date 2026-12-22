@@ -26,7 +26,10 @@ public sealed class LogFileReader
             if (string.IsNullOrWhiteSpace(line))
                 continue;
 
-            if (!TryParse(line, out LogEntry entry))
+            //if (!TryParse(line, out LogEntry entry))
+            //    continue;
+
+            if (!LogEntry.TryGetValue(line, out LogEntry entry))
                 continue;
 
             yield return entry;
