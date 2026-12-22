@@ -13,12 +13,15 @@ public sealed record LogEntry(
     {
         entry = default!;
 
-        var values = line.Split('|', 4);
+        string[] values = line
+            .Split('|', 4)
+            .Select(v => v.Trim())
+            .ToArray();
 
         if (values.Length != 4)
             return false;
 
-        if (!DateTime.TryParse(
+        if (!DateTimeOffset.TryParse(
             values[0].Trim(),
             CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal,
@@ -27,9 +30,9 @@ public sealed record LogEntry(
             return false;
         }
 
-        var logLevel = values[1].Trim();
-        var serviceName = values[2].Trim();
-        var message = values[3].Trim();
+        var logLevel = values[1];
+        var serviceName = values[2];
+        var message = values[3];
 
         if (string.IsNullOrWhiteSpace(logLevel) ||
             string.IsNullOrWhiteSpace(serviceName))
